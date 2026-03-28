@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 export type Theme = 'light' | 'dark' | 'system'
 
@@ -14,13 +14,14 @@ function applyTheme(theme: Theme) {
 }
 
 export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>(() => {
+  const [theme, setThemeState] = useState<Theme>('system')
+
+  useEffect(() => {
     try {
-      return (localStorage.getItem('theme') as Theme) ?? 'system'
-    } catch {
-      return 'system'
-    }
-  })
+      const stored = localStorage.getItem('theme') as Theme | null
+      if (stored) setThemeState(stored)
+    } catch {}
+  }, [])
 
   function setTheme(next: Theme) {
     setThemeState(next)

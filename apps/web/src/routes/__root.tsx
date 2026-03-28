@@ -1,12 +1,12 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { HeadContent, Scripts, createRootRouteWithContext } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import { TooltipProvider } from '#/components/ui/tooltip'
 import { Toaster } from 'sonner'
+import i18n from '#/i18n'
 import '../styles.css'
-import '#/i18n'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -25,6 +25,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 })
 
 function RootDocument({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    const saved = localStorage.getItem('meditrack_language')
+    if (saved && saved !== i18n.language) void i18n.changeLanguage(saved)
+  }, [])
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>

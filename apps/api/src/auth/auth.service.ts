@@ -90,8 +90,9 @@ export class AuthService {
   }
 
   logout(res: Response): void {
-    res.clearCookie(REFRESH_COOKIE, { path: '/api/auth' })
-    res.clearCookie(ACCESS_COOKIE, { path: '/' })
+    const domain = process.env.COOKIE_DOMAIN
+    res.clearCookie(REFRESH_COOKIE, { path: '/', ...(domain && { domain }) })
+    res.clearCookie(ACCESS_COOKIE, { path: '/', ...(domain && { domain }) })
   }
 
   async verifyEmail(token: string): Promise<void> {
@@ -161,23 +162,27 @@ export class AuthService {
 
   private setAccessCookie(res: Response, user: User): void {
     const accessToken = this.signAccessToken(user)
+    const domain = process.env.COOKIE_DOMAIN
     res.cookie(ACCESS_COOKIE, accessToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
       path: '/',
       maxAge: ACCESS_COOKIE_MAX_AGE,
+      ...(domain && { domain }),
     })
   }
 
   private setRefreshCookie(res: Response, user: User): void {
     const refreshToken = this.refreshJwt.sign({ sub: user.id, email: user.email, role: user.role })
+    const domain = process.env.COOKIE_DOMAIN
     res.cookie(REFRESH_COOKIE, refreshToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
-      path: '/api/auth',
+      path: '/',
       maxAge: REFRESH_COOKIE_MAX_AGE,
+      ...(domain && { domain }),
     })
   }
 }

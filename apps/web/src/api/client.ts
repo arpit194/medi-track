@@ -27,6 +27,9 @@ client.interceptors.response.use(
       return Promise.reject(error)
     }
 
+    // Server-side has no cookie jar — skip refresh, let beforeLoad handle it
+    if (typeof window === 'undefined') return Promise.reject(error)
+
     const original = error.config
 
     // Don't retry refresh/logout calls or public share routes to avoid infinite loops
@@ -52,7 +55,7 @@ client.interceptors.response.use(
       return client(original)
     } catch (refreshError) {
       rejectQueue(refreshError)
-      window.location.href = '/login'
+      if (typeof window !== 'undefined') window.location.href = '/login'
       return Promise.reject(refreshError)
     } finally {
       isRefreshing = false

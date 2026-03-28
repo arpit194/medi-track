@@ -3,7 +3,7 @@ import { AppShell } from '#/components/shared/layout/AppShell'
 import { Skeleton } from '#/components/ui/skeleton'
 import { api } from '#/api'
 import { userKeys } from '#/hooks/user'
-import { getServerCookieHeader } from '#/lib/server-fns/auth'
+import { getServerCookieHeader, serverRefresh } from '#/lib/server-fns/auth'
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ context }) => {
@@ -20,6 +20,16 @@ export const Route = createFileRoute('/_app')({
       if (!user.isOnboarded) throw redirect({ to: '/onboarding/profile' })
     } catch (error) {
       if (isRedirect(error)) throw error
+
+      // Server-side 401: access token may have expired — try refreshing
+      if (typeof window === 'undefined') {
+        const user = await serverRefresh()
+        if (!user) throw redirect({ to: '/login' })
+        if (!user.isOnboarded) throw redirect({ to: '/onboarding/profile' })
+        context.queryClient.setQueryData(userKeys.current(), user)
+        return
+      }
+
       throw redirect({ to: '/login' })
     }
   },
