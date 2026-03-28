@@ -21,7 +21,6 @@ export type User = z.infer<typeof UserSchema>
 
 export const AuthResponseSchema = z.object({
   user: UserSchema,
-  token: z.string(),
 })
 export type AuthResponse = z.infer<typeof AuthResponseSchema>
 

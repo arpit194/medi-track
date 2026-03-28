@@ -11,16 +11,19 @@ export class JwtAuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest<{ headers: Record<string, string>; user: JwtPayload }>()
+    const request = context.switchToHttp().getRequest<{ headers: Record<string, string>; cookies?: Record<string, string>; user: JwtPayload }>()
     const authHeader = request.headers['authorization']
+    const token = authHeader?.startsWith('Bearer ')
+      ? authHeader.slice(7)
+      : request.cookies?.['mt_access_token']
 
-    if (!authHeader?.startsWith('Bearer ')) {
+    if (!token) {
       throw new UnauthorizedException('Authentication required.')
     }
 
     let payload: JwtPayload
     try {
-      payload = this.jwt.verify<JwtPayload>(authHeader.slice(7))
+      payload = this.jwt.verify<JwtPayload>(token)
     } catch {
       throw new UnauthorizedException('Invalid or expired session. Please log in again.')
     }

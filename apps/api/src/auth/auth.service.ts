@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config'
 import * as bcrypt from 'bcryptjs'
 import * as crypto from 'crypto'
 import type { Response, Request } from 'express'
-import type { AuthResponse, User } from '@medi-track/types'
+import type { User } from '@medi-track/types'
 import type { JwtPayload } from '../common/types/jwt'
 import { PrismaService } from '../prisma/prisma.service'
 import { EmailService } from '../email/email.service'
@@ -12,6 +12,8 @@ import { toUser } from '../common/utils/user.utils'
 
 const REFRESH_COOKIE = 'mt_refresh_token'
 const REFRESH_COOKIE_MAX_AGE = 30 * 24 * 60 * 60 * 1000 // 30 days in ms
+const ACCESS_COOKIE = 'mt_access_token'
+const ACCESS_COOKIE_MAX_AGE = 60 * 60 * 1000
 
 @Injectable()
 export class AuthService {
@@ -23,7 +25,7 @@ export class AuthService {
     @Inject('REFRESH_JWT') private readonly refreshJwt: JwtService,
   ) {}
 
-  async signup(name: string, email: string, password: string, res: Response): Promise<AuthResponse> {
+  async signup(name: string, email: string, password: string, res: Response): Promise<{ user: User }> {
     const existing = await this.prisma.user.findUnique({ where: { email } })
     if (existing) throw new ConflictException('An account with this email already exists.')
 
@@ -42,10 +44,11 @@ export class AuthService {
 
     const user = toUser(record)
     this.setRefreshCookie(res, user)
-    return { user, token: this.signAccessToken(user) }
+    this.setAccessCookie(res, user)
+    return { user }
   }
 
-  async login(email: string, password: string, res: Response): Promise<AuthResponse> {
+  async login(email: string, password: string, res: Response): Promise<{ user: User }> {
     const record = await this.prisma.user.findUnique({ where: { email, deletedAt: null } })
     if (!record) throw new UnauthorizedException('Invalid email or password.')
 
@@ -59,10 +62,11 @@ export class AuthService {
 
     const user = toUser(record)
     this.setRefreshCookie(res, user)
-    return { user, token: this.signAccessToken(user) }
+    this.setAccessCookie(res, user)
+    return { user }
   }
 
-  async refresh(req: Request, res: Response): Promise<{ token: string }> {
+  async refresh(req: Request, res: Response): Promise<void> {
     const token = req.cookies?.[REFRESH_COOKIE] as string | undefined
 
     if (!token) throw new UnauthorizedException('No refresh token.')
@@ -82,11 +86,12 @@ export class AuthService {
 
     const user = toUser(record)
     this.setRefreshCookie(res, user)
-    return { token: this.signAccessToken(user) }
+    this.setAccessCookie(res, user)
   }
 
   logout(res: Response): void {
     res.clearCookie(REFRESH_COOKIE, { path: '/api/auth' })
+    res.clearCookie(ACCESS_COOKIE, { path: '/' })
   }
 
   async verifyEmail(token: string): Promise<void> {
@@ -152,6 +157,17 @@ export class AuthService {
 
   private signAccessToken(user: User): string {
     return this.jwt.sign({ sub: user.id, email: user.email, role: user.role })
+  }
+
+  private setAccessCookie(res: Response, user: User): void {
+    const accessToken = this.signAccessToken(user)
+    res.cookie(ACCESS_COOKIE, accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge: ACCESS_COOKIE_MAX_AGE,
+    })
   }
 
   private setRefreshCookie(res: Response, user: User): void {

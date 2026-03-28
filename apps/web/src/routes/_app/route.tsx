@@ -1,29 +1,25 @@
-import {
-  createFileRoute,
-  Outlet,
-  redirect,
-  isRedirect,
-} from '@tanstack/react-router'
+import { createFileRoute, Outlet, redirect, isRedirect } from '@tanstack/react-router'
 import { AppShell } from '#/components/shared/layout/AppShell'
 import { Skeleton } from '#/components/ui/skeleton'
 import { api } from '#/api'
-import { TOKEN_KEY } from '#/api/client'
 import { userKeys } from '#/hooks/user'
+import { getServerCookieHeader } from '#/lib/server-fns/auth'
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ context }) => {
-    const token = localStorage.getItem(TOKEN_KEY)
-    if (!token) throw redirect({ to: '/login' })
+    const extraHeaders =
+      typeof window === 'undefined'
+        ? { cookie: await getServerCookieHeader() }
+        : undefined
 
     try {
       const user = await context.queryClient.ensureQueryData({
         queryKey: userKeys.current(),
-        queryFn: api.user.getUser,
+        queryFn: () => api.user.getUser(extraHeaders),
       })
       if (!user.isOnboarded) throw redirect({ to: '/onboarding/profile' })
     } catch (error) {
       if (isRedirect(error)) throw error
-      localStorage.removeItem(TOKEN_KEY)
       throw redirect({ to: '/login' })
     }
   },
