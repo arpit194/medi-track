@@ -1,3 +1,5 @@
 export * from './user'
 export * from './report'
 export * from './share'
+export * from './extraction'
+export * from './comparison'

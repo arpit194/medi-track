@@ -13,13 +13,17 @@ import type {
   ListReportsQuery,
 } from '@medi-track/types'
 import { PrismaService } from '../prisma/prisma.service'
+import { ExtractionService } from '../extraction/extraction.service'
 import { toReport } from '../common/utils/report.utils'
 
 @Injectable()
 export class ReportsService {
   private readonly utapi = new UTApi()
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly extractionService: ExtractionService,
+  ) {}
 
   async getReportFilters(userId: string): Promise<ReportFilters> {
     const where = { userId, deletedAt: null }
@@ -83,7 +87,10 @@ export class ReportsService {
     const [records, total] = await Promise.all([
       this.prisma.report.findMany({
         where,
-        include: { files: { where: { report: { deletedAt: null } } } },
+        include: {
+          files: { where: { report: { deletedAt: null } } },
+          extraction: { select: { status: true } },
+        },
         orderBy: { date: query.sortOrder ?? 'desc' },
         skip,
         take: limit,
@@ -144,6 +151,8 @@ export class ReportsService {
       },
       include: { files: true },
     })
+
+    void this.extractionService.triggerExtraction(record.id)
 
     return toReport(record)
   }

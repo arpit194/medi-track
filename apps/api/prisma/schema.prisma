@@ -40,18 +40,37 @@ model User {
 }
 
 model Report {
-  id         String       @id @default(uuid(7))
+  id         String             @id @default(uuid(7))
   userId     String
-  user       User         @relation(fields: [userId], references: [id])
+  user       User               @relation(fields: [userId], references: [id])
   type       String
   title      String
-  date       String       // report date (not upload date), ISO string e.g. "2024-03-15"
+  date       String             // report date (not upload date), ISO string e.g. "2024-03-15"
   doctorName String
   notes      String?
-  files      ReportFile[]
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+  files            ReportFile[]
+  extraction       ReportExtraction?
+  comparisonsAsA   ReportComparison[] @relation("ComparisonA")
+  comparisonsAsB   ReportComparison[] @relation("ComparisonB")
+  createdAt        DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
   deletedAt  DateTime?
+}
+
+model ReportExtraction {
+  id            String    @id @default(uuid(7))
+  reportId      String    @unique
+  report        Report    @relation(fields: [reportId], references: [id])
+  status        String    @default("pending")
+  extractedData Json?
+  error         String?
+  extractedAt   DateTime?
+  llmProvider   String?
+  llmModel      String?
+  inputTokens   Int?
+  outputTokens  Int?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }
 
 model ReportFile {
@@ -63,6 +82,25 @@ model ReportFile {
   name      String   // original filename
   size      Int      // bytes
   createdAt DateTime @default(now())
+}
+
+model ReportComparison {
+  id           String    @id @default(uuid(7))
+  reportAId    String
+  reportBId    String
+  reportA      Report    @relation("ComparisonA", fields: [reportAId], references: [id])
+  reportB      Report    @relation("ComparisonB", fields: [reportBId], references: [id])
+  status       String    @default("processing")
+  result       Json?
+  error        String?
+  llmProvider  String?
+  llmModel     String?
+  inputTokens  Int?
+  outputTokens Int?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([reportAId, reportBId])
 }
 
 model ShareLink {

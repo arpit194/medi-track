@@ -5,6 +5,8 @@ import { UsersModule } from './users/users.module'
 import { ReportsModule } from './reports/reports.module'
 import { ShareModule } from './share/share.module'
 import { PrismaModule } from './prisma/prisma.module'
+import { ExtractionModule } from './extraction/extraction.module'
+import { ComparisonModule } from './comparison/comparison.module'
 import { HealthController } from './health.controller'
 
 @Module({
@@ -13,8 +15,10 @@ import { HealthController } from './health.controller'
     PrismaModule,
     AuthModule,
     UsersModule,
+    ComparisonModule,
     ReportsModule,
     ShareModule,
+    ExtractionModule,
   ],
   controllers: [HealthController],
 })

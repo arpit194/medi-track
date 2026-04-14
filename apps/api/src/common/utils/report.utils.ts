@@ -18,6 +18,7 @@ type ReportRecord = {
   doctorName: string
   notes: string | null
   files: ReportFileRecord[]
+  extraction?: { status: string } | null
   createdAt: Date
   updatedAt: Date
 }
@@ -43,6 +44,7 @@ export function toReport(record: ReportRecord): Report {
     doctorName: record.doctorName,
     notes: record.notes,
     files: record.files.map(toReportFile),
+    extractionStatus: (record.extraction?.status as Report['extractionStatus']) ?? null,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   }

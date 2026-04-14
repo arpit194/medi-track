@@ -26,6 +26,7 @@ import { Badge } from '#/components/ui/badge'
 import { useReport, useDeleteReportMutation } from '#/hooks/reports'
 import { getErrorMessage } from '#/api/client'
 import { ReportFileViewer } from '#/components/app/reports/ReportFileViewer'
+import { ReportExtractionPanel } from '#/components/app/reports/ReportExtractionPanel'
 import type { ReportFile } from '@medi-track/types'
 
 function ReportDetailPageSkeleton() {
@@ -208,6 +209,8 @@ export function ReportDetailPage({ id }: { id: string }) {
           </CardContent>
         </Card>
       )}
+
+      <ReportExtractionPanel reportId={report.id} />
 
       {viewingFile && (
         <ReportFileViewer

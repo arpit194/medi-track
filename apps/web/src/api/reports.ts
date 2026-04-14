@@ -1,5 +1,5 @@
 import { client } from './client'
-import type { Report, ReportFilters, PaginatedReports, CreateReportRequest, UpdateReportRequest, ListReportsQuery } from '@medi-track/types'
+import type { Report, ReportFilters, PaginatedReports, CreateReportRequest, UpdateReportRequest, ListReportsQuery, ReportExtraction, ReportComparison } from '@medi-track/types'
 
 export const REPORT_TYPE_SUGGESTIONS = [
   'Blood Test',
@@ -58,4 +58,23 @@ export async function updateReport(id: string, input: UpdateReportRequest): Prom
 
 export async function deleteReport(id: string): Promise<void> {
   await client.delete(`/reports/${id}`)
+}
+
+export async function getExtraction(reportId: string): Promise<ReportExtraction | null> {
+  const { data } = await client.get<ReportExtraction | null>(`/reports/${reportId}/extraction`)
+  return data
+}
+
+export async function triggerExtraction(reportId: string): Promise<void> {
+  await client.post(`/reports/${reportId}/extraction`)
+}
+
+export async function getComparison(reportAId: string, reportBId: string): Promise<ReportComparison | null> {
+  const { data } = await client.get<ReportComparison | null>('/reports/compare', { params: { a: reportAId, b: reportBId } })
+  return data
+}
+
+export async function compareReports(reportAId: string, reportBId: string): Promise<ReportComparison> {
+  const { data } = await client.post<ReportComparison>('/reports/compare', { reportAId, reportBId })
+  return data
 }

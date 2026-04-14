@@ -19,6 +19,7 @@ export const ReportSchema = z.object({
   doctorName: z.string(),
   notes: z.string().nullable(),
   files: z.array(ReportFileSchema),
+  extractionStatus: z.enum(['pending', 'processing', 'done', 'failed']).optional().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })

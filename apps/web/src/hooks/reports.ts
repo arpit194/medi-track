@@ -7,6 +7,8 @@ export const reportKeys = {
   filters: () => [...reportKeys.all, 'filters'] as const,
   list: (query?: ListReportsQuery) => [...reportKeys.all, 'list', query] as const,
   detail: (id: string) => [...reportKeys.all, 'detail', id] as const,
+  extraction: (id: string) => [...reportKeys.all, 'extraction', id] as const,
+  comparison: (a: string, b: string) => [...reportKeys.all, 'comparison', a < b ? a : b, a < b ? b : a] as const,
 }
 
 export function useReportFilters() {
@@ -68,6 +70,51 @@ export function useDeleteReportMutation() {
     mutationFn: api.reports.deleteReport,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: reportKeys.all })
+    },
+  })
+}
+
+export function useReportExtraction(reportId: string) {
+  return useQuery({
+    queryKey: reportKeys.extraction(reportId),
+    queryFn: () => api.reports.getExtraction(reportId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      if (status === 'pending' || status === 'processing') return 3000
+      return false
+    },
+  })
+}
+
+export function useComparison(reportAId: string, reportBId: string) {
+  return useQuery({
+    queryKey: reportKeys.comparison(reportAId, reportBId),
+    queryFn: () => api.reports.getComparison(reportAId, reportBId),
+    enabled: !!reportAId && !!reportBId,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      if (status === 'processing') return 3000
+      return false
+    },
+  })
+}
+
+export function useTriggerComparisonMutation(reportAId: string, reportBId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.reports.compareReports(reportAId, reportBId),
+    onSuccess: (data) => {
+      queryClient.setQueryData(reportKeys.comparison(reportAId, reportBId), data)
+    },
+  })
+}
+
+export function useTriggerExtractionMutation(reportId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.reports.triggerExtraction(reportId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: reportKeys.extraction(reportId) })
     },
   })
 }

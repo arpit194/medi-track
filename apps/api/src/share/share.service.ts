@@ -58,7 +58,7 @@ export class ShareService {
   }
 
   async listShareLinks(userId: string): Promise<ShareLink[]> {
-    const records = await this.prisma.shareLink.findMany({
+    const records: ShareLinkRecord[] = await this.prisma.shareLink.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
       include: { _count: { select: { views: true } } },

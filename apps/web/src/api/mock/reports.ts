@@ -141,3 +141,14 @@ export async function deleteReport(id: string): Promise<void> {
   if (!exists) throw new Error('Report not found.')
   MOCK_REPORTS = MOCK_REPORTS.filter((r) => r.id !== id)
 }
+
+export async function getExtraction(_reportId: string): Promise<never> {
+  throw new Error("Not found.")
+}
+
+export async function triggerExtraction(_reportId: string): Promise<void> {
+  // no-op in mock
+}
+
+export async function getComparison(_a: string, _b: string) { return null }
+export async function compareReports(_a: string, _b: string): Promise<never> { throw new Error('Not available in mock mode.') }
