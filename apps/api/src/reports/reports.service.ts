@@ -62,6 +62,7 @@ export class ReportsService {
     const where = {
       userId,
       deletedAt: null,
+      ...(query.sessionId ? { sessionId: query.sessionId } : {}),
       ...(query.type
         ? { type: { contains: query.type, mode: 'insensitive' as const } }
         : {}),
@@ -140,6 +141,7 @@ export class ReportsService {
     const record = await this.prisma.report.create({
       data: {
         userId,
+        sessionId: input.sessionId,
         type: input.type,
         title: input.title,
         date: input.date,
@@ -149,7 +151,7 @@ export class ReportsService {
           create: [{ key, url, name, size }],
         },
       },
-      include: { files: true },
+      include: { files: true, extraction: { select: { status: true } } },
     })
 
     void this.extractionService.triggerExtraction(record.id)

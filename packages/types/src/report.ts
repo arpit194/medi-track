@@ -46,6 +46,7 @@ export type ReportFilters = z.infer<typeof ReportFiltersSchema>
 // ---- Request types ----
 
 export type CreateReportRequest = {
+  sessionId: string
   type: string
   title: string
   date: string
@@ -56,6 +57,7 @@ export type CreateReportRequest = {
 export type UpdateReportRequest = Partial<CreateReportRequest>
 
 export type ListReportsQuery = {
+  sessionId?: string
   page?: number
   limit?: number
   type?: string

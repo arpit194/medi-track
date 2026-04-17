@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config'
 import { AuthModule } from './auth/auth.module'
 import { UsersModule } from './users/users.module'
 import { ReportsModule } from './reports/reports.module'
+import { SessionsModule } from './sessions/sessions.module'
 import { ShareModule } from './share/share.module'
 import { PrismaModule } from './prisma/prisma.module'
 import { ExtractionModule } from './extraction/extraction.module'
@@ -17,6 +18,7 @@ import { HealthController } from './health.controller'
     UsersModule,
     ComparisonModule,
     ReportsModule,
+    SessionsModule,
     ShareModule,
     ExtractionModule,
   ],

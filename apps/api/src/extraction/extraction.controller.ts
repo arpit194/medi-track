@@ -35,7 +35,7 @@ export class ExtractionController {
     @Param('reportId') reportId: string,
   ) {
     await this.extractionService.assertReportAccess(user.sub, reportId)
-    void this.extractionService.triggerExtraction(reportId)
+    await this.extractionService.triggerExtraction(reportId, true)
     return { message: 'Extraction started.' }
   }
 }

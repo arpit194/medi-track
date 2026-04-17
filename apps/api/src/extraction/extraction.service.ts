@@ -3,9 +3,12 @@ import {
   Logger,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import type { ReportExtraction, ExtractedData } from '@medi-track/types'
+
+const EXTRACTION_RETRY_LIMIT = 3
 import { PrismaService } from '../prisma/prisma.service'
 import { AnthropicProvider } from './providers/anthropic.provider'
 import { OpenAiProvider } from './providers/openai.provider'
@@ -16,21 +19,29 @@ const EXTRACTION_PROMPT = `You are a medical document parser. Extract structured
 
 Return ONLY valid JSON matching this exact shape — no markdown, no explanation:
 {
-  "rows": [
+  "sections": [
     {
-      "parameter": "string — test name or measurement",
-      "value": "string — the result value",
-      "unit": "string — unit of measurement (optional, omit if not applicable)",
-      "referenceRange": "string — normal range e.g. '3.5-5.0' (optional, omit if not present)",
-      "flag": "high" | "low" | "normal" (optional — include only if clearly indicated)
+      "heading": "string — the section or panel heading from the report (e.g. 'Haematology', 'Lipid Profile', 'Biochemistry'). Use 'General' if the report has no section headings.",
+      "description": "string — a brief plain-English note about this section's findings, if something is noteworthy (optional, omit if all values are unremarkable)",
+      "rows": [
+        {
+          "parameter": "string — test name or measurement",
+          "value": "string — the result value",
+          "unit": "string — unit of measurement (optional, omit if not applicable)",
+          "referenceRange": "string — normal range e.g. '3.5-5.0' (optional, omit if not present)",
+          "flag": "high" | "low" | "normal" (optional — include only if clearly indicated)
+        }
+      ]
     }
   ],
   "summary": "string — one sentence plain-English summary of the key findings (optional)"
 }
 
 Rules:
-- For blood tests, prescriptions, pathology: extract every row/parameter you can find
-- For X-rays, scans, ECGs: rows may be empty [], put findings in summary instead
+- Group parameters under the section headings exactly as they appear in the report
+- If the report has no section headings, put all rows under a single section with heading "General"
+- For blood tests and pathology: extract every row/parameter you can find
+- For X-rays, scans, ECGs: sections may have empty rows [], put findings in summary instead
 - Never invent data — only extract what is explicitly in the document
 - flag should only be set if the document explicitly marks it as abnormal (H/L/high/low/↑/↓)`
 
@@ -41,6 +52,7 @@ function toReportExtraction(record: {
   extractedData: unknown
   error: string | null
   extractedAt: Date | null
+  retryCount: number
   createdAt: Date
   updatedAt: Date
 }): ReportExtraction {
@@ -51,6 +63,7 @@ function toReportExtraction(record: {
     extractedData: record.extractedData as ExtractedData | null,
     error: record.error,
     extractedAt: record.extractedAt?.toISOString() ?? null,
+    retryCount: record.retryCount,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   }
@@ -65,18 +78,20 @@ function parseExtractionJson(rawText: string): ExtractedData {
     try {
       return JSON.parse(json) as ExtractedData
     } catch {
-      // Truncated output — salvage whatever rows completed before the cut-off
-      const rowsMatch = json.match(/"rows"\s*:\s*(\[[\s\S]*)/)
-      if (!rowsMatch) throw new Error('LLM did not return valid JSON')
-      const partial = rowsMatch[1]
-      const lastComma = partial.lastIndexOf('},')
-      const salvaged = lastComma !== -1 ? partial.slice(0, lastComma + 1) + ']' : '[]'
+      // Truncated output — salvage whatever sections completed before the cut-off
       const summaryMatch = json.match(/"summary"\s*:\s*"([^"]*)"/)
+      const sectionsMatch = json.match(/"sections"\s*:\s*(\[[\s\S]*)/)
+      if (!sectionsMatch) throw new Error('LLM did not return valid JSON')
+      const partial = sectionsMatch[1]
+      const lastClosedSection = partial.lastIndexOf('}]},')
+      const salvaged = lastClosedSection !== -1
+        ? partial.slice(0, lastClosedSection + 3) + ']'
+        : '[]'
       return {
-        rows: JSON.parse(salvaged) as ExtractedData['rows'],
+        sections: (() => { try { return JSON.parse(salvaged) as ExtractedData['sections'] } catch { return [] } })(),
         summary: summaryMatch
           ? summaryMatch[1]
-          : 'Note: output was truncated — some rows may be missing.',
+          : 'Note: output was truncated — some parameters may be missing.',
       }
     }
   }
@@ -137,17 +152,28 @@ export class ExtractionService {
     return record ? toReportExtraction(record) : null
   }
 
-  async triggerExtraction(reportId: string): Promise<void> {
+  async triggerExtraction(reportId: string, isRetry = false): Promise<void> {
     if (!this.provider) return
+
+    if (isRetry) {
+      const existing = await this.prisma.reportExtraction.findUnique({
+        where: { reportId },
+        select: { retryCount: true },
+      })
+      if (existing && existing.retryCount >= EXTRACTION_RETRY_LIMIT) {
+        throw new BadRequestException('Retry limit reached for this report.')
+      }
+    }
 
     await this.prisma.reportExtraction.upsert({
       where: { reportId },
-      create: { reportId, status: 'processing' },
+      create: { reportId, status: 'processing', retryCount: 0 },
       update: {
         status: 'processing',
         error: null,
         extractedData: undefined,
         extractedAt: null,
+        ...(isRetry ? { retryCount: { increment: 1 } } : {}),
       },
     })
 
